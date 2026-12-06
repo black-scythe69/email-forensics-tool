@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets and local config
+.env
+*.key
+
+# Data: never commit corpora, your own emails, or GeoIP databases
+data/raw/
+data/ground_truth/
+data/geoip/
+*.mmdb
+
+# Email files are ignored everywhere except the redacted public samples
+*.eml
+!data/samples/*.eml
+
+# Generated output
+reports/
+outputs/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

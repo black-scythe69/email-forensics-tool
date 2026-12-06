@@ -1,0 +1,19 @@
+# Core analysis
+dnspython>=2.4
+dkimpy>=1.1
+pyspf>=2.0
+geoip2>=4.7
+requests>=2.31
+
+# Data / ML
+pandas>=2.0
+scikit-learn>=1.3
+networkx>=3.1
+
+# Dev
+pytest>=7.4
+
+# Added in later phases (uncomment when you reach them)
+# streamlit>=1.30      # Phase 10
+# folium>=0.15         # Phase 10 (map)
+# reportlab>=4.0       # Phase 8 (PDF reports)
