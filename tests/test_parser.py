@@ -126,3 +126,11 @@ def test_malformed_content_type_missing_semicolon():
     assert "http://x.example/z" in e.urls
     assert not e.attachments
     assert any("malformed Content-Type" in w for w in e.warnings)
+    
+WS_LINE = b"Subject: x\nList-Unsubscribe: <a@example.com>\n \nX-After: yes\n\nbody\n"
+
+
+def test_whitespace_only_line_in_headers_warns_and_headers_continue():
+    e = parse_bytes(WS_LINE)
+    assert e.get("X-After") == "yes"
+    assert any("whitespace-only line inside header block" in w for w in e.warnings)

@@ -90,6 +90,10 @@ def parse_bytes(data: bytes, source: str | None = None) -> ParsedEmail:
 
     for d in msg.defects:
         result.warnings.append(f"defect: {type(d).__name__}")
+    
+    head = re.split(rb"\r?\n\r?\n", data, maxsplit=1)[0]
+    if re.search(rb"\n[ \t]+\r?(?=\n)", head):
+        result.warnings.append("whitespace-only line inside header block")
 
     texts: list[str] = []
     htmls: list[str] = []
