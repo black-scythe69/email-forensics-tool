@@ -105,3 +105,24 @@ def test_unknown_charset_does_not_crash():
 def test_garbage_does_not_crash():
     for blob in (b"", b"\x00\xff\xfe" * 50, b"not an email at all"):
         parse_bytes(blob)
+        
+BROKEN_MULTIPART = b"""Content-Type: multipart/mixed; boundary="NOPE"
+
+hello http://x.example/y
+"""
+
+
+def test_multipart_without_parts_still_yields_body_and_urls():
+    e = parse_bytes(BROKEN_MULTIPART)
+    assert "http://x.example/y" in e.urls
+    assert not any(a.content_type.startswith("multipart/") for a in e.attachments)
+    assert any("multipart without parsed parts" in w for w in e.warnings)
+    
+MALFORMED_CT = b'Content-Type: text/html charset=windows-1252\n\n<a href="http://x.example/z">z</a>\n'
+
+
+def test_malformed_content_type_missing_semicolon():
+    e = parse_bytes(MALFORMED_CT)
+    assert "http://x.example/z" in e.urls
+    assert not e.attachments
+    assert any("malformed Content-Type" in w for w in e.warnings)

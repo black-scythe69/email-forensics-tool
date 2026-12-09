@@ -37,6 +37,16 @@ def _decode(part, warnings: list[str]) -> str:
         return payload.decode("utf-8", errors="replace")
 
 
+def _ctype(part, warnings: list[str]) -> str:
+    """Content type with malformed trailing junk removed, e.g. 'text/html charset=x'."""
+    raw = part.get_content_type()
+    words = raw.split(";")[0].split()
+    clean = words[0] if words else "text/plain"
+    if clean != raw:
+        warnings.append("malformed Content-Type")
+    return clean
+
+
 def _leaves(part, warnings: list[str], depth: int = 0):
     if depth > MAX_DEPTH:
         warnings.append("MIME nesting too deep; truncated")
@@ -85,11 +95,19 @@ def parse_bytes(data: bytes, source: str | None = None) -> ParsedEmail:
     htmls: list[str] = []
     for part in _leaves(msg, result.warnings):
         try:
-            ctype = part.get_content_type()
+            ctype = _ctype(part, result.warnings)
             filename = part.get_filename()
             disp = part.get_content_disposition() or ""
             for d in part.defects:
                 result.warnings.append(f"part defect: {type(d).__name__}")
+
+            # A multipart container that reaches this loop has no parsed parts
+            # (broken or missing boundary). Keep its raw payload as text so the
+            # body and URLs are not silently lost.
+            if ctype.startswith("multipart/"):
+                result.warnings.append("multipart without parsed parts; recovered raw payload as text")
+                texts.append(_decode(part, result.warnings))
+                continue
 
             if ctype in ("text/plain", "text/html") and disp != "attachment" and not filename:
                 (texts if ctype == "text/plain" else htmls).append(_decode(part, result.warnings))
@@ -120,3 +138,12 @@ def parse_bytes(data: bytes, source: str | None = None) -> ParsedEmail:
 def parse_file(path: str | pathlib.Path) -> ParsedEmail:
     p = pathlib.Path(path)
     return parse_bytes(p.read_bytes(), source=str(p))
+
+MALFORMED_CT = b'Content-Type: text/html charset=windows-1252\n\n<a href="http://x.example/z">z</a>\n'
+
+
+def test_malformed_content_type_missing_semicolon():
+    e = parse_bytes(MALFORMED_CT)
+    assert "http://x.example/z" in e.urls
+    assert not e.attachments
+    assert any("malformed Content-Type" in w for w in e.warnings)
