@@ -15,7 +15,7 @@ for p in root.rglob("*"):
     if not any_ext and p.suffix.lower() != ".eml":
         continue
     data = p.read_bytes()
-    head = re.split(rb"\r?\n[ \t]*\r?\n", data, maxsplit=1)[0]
+    head = re.split(rb"\r?\n\r?\n", data, maxsplit=1)[0]
     expected = len(HDR.findall(head))
     got = len(parse_file(p).headers)
     n += 1
