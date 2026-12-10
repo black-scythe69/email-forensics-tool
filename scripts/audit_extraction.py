@@ -12,7 +12,7 @@ examples = collections.defaultdict(list)
 
 def flag(kind, path):
     counts[kind] += 1
-    if len(examples[kind]) < 5:
+    if len(examples[kind]) < 20:
         examples[kind].append(str(path))
 
 

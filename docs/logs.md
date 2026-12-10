@@ -93,3 +93,53 @@ stated with their sample sizes. Nothing here is a final result.
 - Home broadband sample if available.
 - Nazario corpus for Phase 6 cross-corpus testing.
 - Decide on a small local-only modern ham sample.
+
+### 2026-12-08 to 2026-12-09: parser built and audited
+- Parser (stdlib `email`, raw headers kept in order with duplicates, defects
+  recorded, raw-file SHA-256, attachments hashed but never opened, URLs never
+  fetched). 10 unit tests on synthetic emails.
+- Corpus runs, 0 crashes: ground truth 6, SpamAssassin ham 4,150, Phishing Pot
+  12,862.
+- Warning types seen on Phishing Pot (63 + 18 + 12 + 12 + 2 + 1 + 1 messages):
+  - InvalidMultipartContentTransferEncoding (65): multipart container declares
+    a transfer encoding such as base64, which is not allowed.
+  - StartBoundaryNotFound (30): the header names a MIME boundary that never
+    appears in the body.
+  - MultipartInvariantViolation (24): declared multipart but no parts found.
+  - CloseBoundaryNotFound (2): closing boundary missing (likely truncation).
+  - unknown charset (3): garbled charset names; fell back to UTF-8 with
+    replacement.
+- Silent-failure audit: stdlib warnings understated the problem. 18 messages
+  with a multipart header but no parseable parts were being filed as
+  attachments, so their body text and URLs were lost. Fixed by recovering the
+  raw payload as text and recording a warning; regression test added. After the
+  fix: multipart-as-attachment 18 to 0, empty body 27 to 14, no-URL messages
+  661 to 650.
+- A `Content-Type` missing its semicolon (`text/html charset=...`) hid an HTML
+  body; fixed and tested (1 message).
+- No-URL messages (650, Phishing Pot): mostly attachment-only (PDF 116,
+  octet-stream 34 in a sample audit), advance-fee text without links, and
+  email addresses in the body. Attachment contents are out of scope, so links
+  inside PDFs are not seen. Limitation stated.
+- Label noise: at least one marketing email in the "phishing" corpus.
+- Remaining: 14 empty-body messages and 6 with no From header, not yet
+  explained.
+
+- Cross-check (independent header count vs parser, all files): ground truth
+  6/6, SpamAssassin 4,150/4,150, Phishing Pot 12,862/12,862 agree on header
+  count. An earlier run showed 28 mismatches, all caused by my check script
+  ending the header block at a whitespace-only line. The parser, which treats
+  such a line as a continuation, was correct. I had also speculated that the
+  mismatch might indicate header injection; the one file inspected showed
+  Exchange-added headers after the odd line, so that concern is unsupported.
+  The whitespace-only line is now recorded as a parser warning (count: <paste>).
+
+- Empty `From` headers (Phishing Pot 3874, 3912, 7182): the receiver's own
+  Authentication-Results records an empty `header.from=`, so the message
+  arrived with an empty From; the corpus did not blank it. Sender identity
+  must come from the connecting IP, HELO name, Return-Path, or Sender.
+  Decision: missing/empty From is a finding, alignment check reports "not
+  applicable".
+- 3874 and 3912 share a /24 sender range, a bounce@/contact@ naming pattern
+  on different random domains, and an identical body size. Candidate for
+  campaign linking in Phase 8 (unverified; no IP lookup done).

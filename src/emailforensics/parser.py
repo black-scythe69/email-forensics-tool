@@ -85,8 +85,17 @@ def parse_bytes(data: bytes, source: str | None = None) -> ParsedEmail:
         result.warnings.append(f"fatal parse error: {type(exc).__name__}")
         return result
 
-    for i, (name, raw) in enumerate(msg.raw_items()):
-        result.headers.append(Header(index=i, name=name, raw=str(raw)))
+    pairs = [(name, str(raw)) for name, raw in msg.raw_items()]
+    unixfrom = msg.get_unixfrom()
+    if unixfrom:
+        m = re.match(r"From[ \t]*:[ \t]*(.*)", unixfrom)
+        if m:
+            pairs.insert(0, ("From", m.group(1)))
+            result.warnings.append("From header with space before colon parsed as mbox line; recovered")
+        else:
+            result.warnings.append("mbox From_ line present")
+    for i, (name, raw) in enumerate(pairs):
+        result.headers.append(Header(index=i, name=name, raw=raw))
 
     for d in msg.defects:
         result.warnings.append(f"defect: {type(d).__name__}")

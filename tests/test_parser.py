@@ -134,3 +134,18 @@ def test_whitespace_only_line_in_headers_warns_and_headers_continue():
     e = parse_bytes(WS_LINE)
     assert e.get("X-After") == "yes"
     assert any("whitespace-only line inside header block" in w for w in e.warnings)
+    
+SPACE_COLON = b"From : a@example.com\nSubject: x\n\nbody\n"
+MBOX_LINE = b"From someone@example.com Mon Jan  1 00:00:00 2026\nSubject: x\n\nbody\n"
+
+
+def test_from_with_space_before_colon_is_recovered():
+    e = parse_bytes(SPACE_COLON)
+    assert e.get("From") == "a@example.com"
+    assert any("space before colon" in w for w in e.warnings)
+
+
+def test_real_mbox_line_is_not_turned_into_from_header():
+    e = parse_bytes(MBOX_LINE)
+    assert e.get("From") is None
+    assert any("mbox From_ line" in w for w in e.warnings)
