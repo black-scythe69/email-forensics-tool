@@ -34,8 +34,11 @@ for p in root.rglob("*"):
         flag("no urls", p)
     if len(e.get_all("From")) > 1:
         flag("multiple From headers", p)
-    if not e.get("From"):
-        flag("missing From", p)
+    froms = e.get_all("From")
+    if not froms:
+        flag("From header absent", p)
+    elif not any(f.strip() for f in froms):
+        flag("From header empty", p)
 
 print("files:", n)
 for kind, c in counts.most_common():

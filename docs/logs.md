@@ -143,3 +143,61 @@ stated with their sample sizes. Nothing here is a final result.
 - 3874 and 3912 share a /24 sender range, a bounce@/contact@ naming pattern
   on different random domains, and an identical body size. Candidate for
   campaign linking in Phase 8 (unverified; no IP lookup done).
+
+### 2026-12-12 to 2026-12-23: Phase 1 close-out checks
+- Chain of custody: parser `raw_sha256` compared with an independent SHA-256
+  on all 6 ground-truth files: 6 of 6 match.
+- Extraction audit, From header split (Phishing Pot, 12,862 files): absent 2
+  (3414 header-only stub, 3639 zero bytes); empty 3 (3874, 3912, 7182, the
+  receiver recorded an empty header.from at delivery). 5608 no longer listed
+  after the `From :` recovery fix.
+- Defect census, stdlib `msg.defects` counted directly vs parser `defect:`
+  warnings, Phishing Pot: identical, 0 files differ. InvalidMultipart-
+  ContentTransferEncoding 63, StartBoundaryNotFound 12,
+  MultipartInvariantViolation 12, CloseBoundaryNotFound 1. One intermediate
+  corpus run printed a summary without these lines; not reproduced and not
+  explained, so no cause is claimed. Re-run result: <match / list the
+  differences>.
+
+## Phase 2: Authentication analysis
+
+### 2026-12-23: 2.1 Authentication-Results parser
+- Parser strips (nested) comments first, keeps them, then splits on `;`.
+  Handles a missing authserv-id (Exchange style), an empty value
+  (`header.from=`), and `reason=` values. 19 tests passing.
+- Trust rule (SCOPE.md): only the topmost Authentication-Results header is
+  used. A sender can inject a fake header, and receivers prepend their own.
+  Flag only duplicate non-null authserv-ids, since one server should not add
+  two. Matching authserv-id against the receiving host waits for Phase 3
+  (Received parsing).
+- Ground truth: 6 of 6 files have exactly one header (5 mx.google.com, 1
+  mx.microsoft.com), all SPF, DKIM and DMARC pass.
+- Phishing Pot, 13,140 headers in 12,862 files: 38 files have none, 90 have
+  two or more (mostly legitimate relay chains: Proton plus Microsoft), 90% of
+  headers carry no authserv-id.
+- Verdicts: spf=pass 5,356; spf=none 3,402; spf=fail 3,054; softfail 527.
+  dmarc=none 7,199; pass 2,587; fail 681. Phishing mail frequently passes
+  SPF, so "authentication passed" is not evidence of safety (the Gmail to
+  Outlook test mail passed everything and was still routed to Junk).
+- Microsoft-specific values (compauth in about 7,800 headers, dmarc=
+  bestguesspass in 1,093) encode the receiving platform. Keep out of the
+  classifier (same leakage problem as Phase 0); fine in reports.
+- Bug found by audit: tails of base64 encoded words (`yng==?=` and similar,
+  about 50 distinct junk entries in the top-30 view of the old output) were
+  accepted as authentication methods. Fix: a result must be a plain word;
+  anything else becomes an `unparsed segment` warning. Regression test added.
+  Warnings went 76 to 274 because the previously accepted junk now lands
+  there. Contents of the 274: <paste audit_unparsed result>.
+- Known parser limits: quoted values containing `;` or parentheses,
+  versioned method names (`dkim/1`).
+
+### 2026-12-23: 2.2 Sender identity extraction (in progress)
+- `identity.py` collects From (all headers, decoded display names), Return-Path
+  (present / null `<>` / missing), Reply-To, Sender, DKIM `d=` domains claimed
+  in signatures, and the topmost Authentication-Results. Extraction only, no
+  verdicts.
+- Decisions: a missing or empty From is a finding and alignment reports "not
+  applicable"; null Return-Path is its own state; DKIM `d=` in a signature is a
+  claim, validity comes from the receiver's verdict.
+- Tests: <n> passing / pending. Identity audit counts (exact domain match, so
+  inflated until organizational-domain matching in 2.3): <paste>.
